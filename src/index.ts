@@ -5,6 +5,9 @@ const app = express();
 const PORT = 8080;
 
 // ----Middleware---
+// built in JSON body parser middleware
+app.use(express.json());
+
 function middlewareLogResponses(req: Request, res: Response, next: NextFunction) {
     res.on('finish', () => {
         if (res.statusCode >= 400) {
@@ -49,6 +52,30 @@ function handlerReadiness(req: Request, res: Response){
     res.send('OK');
 }
 
+// handler for validating chirps
+function handlerValidateChirp(req: Request, res: Response){
+    const parsedBody = req.body;
+
+    if(!parsedBody || typeof parsedBody.body !== 'string'){
+        res.status(400).header('Content-Type', 'application/json').send(
+            JSON.stringify({ error: "Invalid chirp format" })
+        );
+        return;
+    }
+
+    const chirpText: string = parsedBody.body;
+    if(chirpText.length > 140) {
+        res.status(400).header('Content-Type', 'application/json').send(
+            JSON.stringify({ error: "Chirp exceeds 140 characters" })
+        );
+        return;
+    }
+
+    res.status(200).header('Content-Type', 'application/json').send(
+        JSON.stringify({ valid: true })
+    );
+}
+
 
 // ----register all routes---
 
@@ -61,10 +88,11 @@ app.use("/app", express.static("./src/app"));
 
 // routes for the API 
 app.get("/api/healthz", handlerReadiness);
+app.post("/api/validate_chirp", handlerValidateChirp); //register chirp validation
 
 // new routes for admin dashboard
 app.get("/admin/metrics", handlerAdminMetrics);
-app.get("/admin/reset", handlerReset);
+app.post("/admin/reset", handlerReset); //updated to POST
 
 //---start server-----
 app.listen(PORT, () => {
