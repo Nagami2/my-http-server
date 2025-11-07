@@ -1,10 +1,32 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 
 const app = express();
 const PORT = 8080;
 
-// serve static files from './src/app' directory 
-// but mount then at the '/app' url path
+// Middleware
+// 1. define the middleware function
+function middlewareLogResponses(req: Request, res: Response, next: NextFunction) {
+    // attach the "finish" event listner
+    res.on('finish', () => {
+        // we can only get the status code after the handler has run
+        const statusCode = res.statusCode;
+    
+        // check for non-OK (4xx and 5xx) status codes
+        if (statusCode >= 400) {
+            // log the method, url and status code
+            console.log(`[NON-OK] ${req.method} ${req.url} - Status: ${statusCode}`);
+        }
+    });
+    // call the next middleware/handler in the chain
+    next();
+}
+
+
+// 2. use the middleware at the application level
+// this comes before other routes and handlers
+app.use(middlewareLogResponses);
+
+// Serve static files from the "src/app" directory at the "/app" route
 app.use('/app', express.static('./src/app'));
 
 // 1. handler function for readiness endpoint
