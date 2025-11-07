@@ -20,9 +20,22 @@ function middlewareMetricsInc(req: Request, res: Response, next: NextFunction) {
 }
 
 //--- handlers---
-function handlerMetrics(req: Request, res: Response){
-    res.set('Content-Type', 'text/plain; charset=utf-8');
-    res.send(`Hits: ${apiConfig.fileserverHits}\n`);    
+// handler to create an HTML page for admins
+function handlerAdminMetrics(req: Request, res: Response) {
+    // set the correct content type for HTML
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    // build the HTML string, injecting the live hit count
+    const htmlBody = `
+    <html>
+      <head><title>Admin Metrics</title></head>
+      <body>
+        <h1>File Server Hits</h1><
+        <p>Total Hits: ${apiConfig.fileserverHits}</p>
+        </body>
+    </html>
+    `;
+    // send the HTML as the response
+    res.send(htmlBody);
 }
 
 function handlerReset(req: Request, res: Response){
@@ -46,11 +59,12 @@ app.use(middlewareLogResponses);
 app.use("/app", middlewareMetricsInc);
 app.use("/app", express.static("./src/app"));
 
-// routes for the API (updated)
+// routes for the API 
 app.get("/api/healthz", handlerReadiness);
-app.get("/api/metrics", handlerMetrics);
-app.post("/api/reset", handlerReset);
 
+// new routes for admin dashboard
+app.get("/admin/metrics", handlerAdminMetrics);
+app.get("/admin/reset", handlerReset);
 
 //---start server-----
 app.listen(PORT, () => {
