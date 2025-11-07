@@ -44,19 +44,34 @@ function handlerReadiness(req, res) {
     res.set('Content-Type', 'text/plain; charset=utf-8');
     res.send('OK');
 }
+// define the list of profane words(in lowercae)
+const profaneWords = ['kerfuffle', 'sharbert', 'fornax'];
+// clean string by replacing profane words with asterisks
+function cleanText(text) {
+    const words = text.split(" ");
+    const cleanedWords = words.map(word => {
+        if (profaneWords.includes(word.toLowerCase())) {
+            return "****";
+        }
+        // if not return 
+        return word;
+    });
+    return cleanedWords.join(" ");
+}
 // handler for validating chirps
 function handlerValidateChirp(req, res) {
     const parsedBody = req.body;
-    if (!parsedBody || typeof parsedBody.body !== 'string') {
+    if (!parsedBody.body || typeof parsedBody.body !== 'string') {
         res.status(400).header('Content-Type', 'application/json').send(JSON.stringify({ error: "Invalid chirp format" }));
         return;
     }
     const chirpText = parsedBody.body;
     if (chirpText.length > 140) {
-        res.status(400).header('Content-Type', 'application/json').send(JSON.stringify({ valid: false, error: "Chirp exceeds 140 characters" }));
+        res.status(400).header('Content-Type', 'application/json').send(JSON.stringify({ error: "Chirp exceeds 140 characters" }));
         return;
     }
-    res.status(200).header('Content-Type', 'application/json').send(JSON.stringify({ valid: true }));
+    const cleanedChirp = cleanText(chirpText);
+    res.status(200).header('Content-Type', 'application/json').send(JSON.stringify({ cleanedBody: cleanedChirp }));
 }
 // ----register all routes---
 // use logger for all requests
