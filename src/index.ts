@@ -1,45 +1,64 @@
 import express, { Request, Response, NextFunction } from 'express';
+import { apiConfig } from './config.js';
 
 const app = express();
 const PORT = 8080;
 
 // Middleware
-// 1. define the middleware function
 function middlewareLogResponses(req: Request, res: Response, next: NextFunction) {
-    // attach the "finish" event listner
     res.on('finish', () => {
-        // we can only get the status code after the handler has run
-        const statusCode = res.statusCode;
-    
-        // check for non-OK (4xx and 5xx) status codes
-        if (statusCode >= 400) {
-            // log the method, url and status code
-            console.log(`[NON-OK] ${req.method} ${req.url} - Status: ${statusCode}`);
+        if (res.statusCode >= 400) {
+            console.log(`[NON-OK] ${req.method} ${req.url} - Status: ${res.statusCode}`);
         }
     });
-    // call the next middleware/handler in the chain
     next();
 }
 
+// new middleware to count file server hits
+function middlewareMetricsInc(req: Request, res: Response, next: NextFunction) {
+    // increment the counter
+    apiConfig.fileserverHits += 1;
+    // move to the next middleware/handler
+    next();
+}
 
-// 2. use the middleware at the application level
-// this comes before other routes and handlers
-app.use(middlewareLogResponses);
-
-// Serve static files from the "src/app" directory at the "/app" route
-app.use('/app', express.static('./src/app'));
-
-// 1. handler function for readiness endpoint
-function handlerReadiness(req: Request, res: Response) {
-    // set the correct header
+// new handlers
+// handler for GET /metrics
+function handlerMetrics(req: Request, res: Response){
     res.set('Content-Type', 'text/plain; charset=utf-8');
+    res.send(`Hits: ${apiConfig.fileserverHits}\n`);    
+}
 
-    //send OK body text
+// handler for GET /reset
+function handlerReset(req: Request, res: Response){
+    apiConfig.fileserverHits = 0;
+    res.set('Content-Type', 'text/plain; charset=utf-8');
     res.send('OK');
 }
 
-//2. register route with express app
+
+// register all routes
+
+//use logger for all requests
+app.use(middlewareLogResponses);
+
+// register the /app routes
+app.use("/app", middlewareMetricsInc); // 1. run the counter first
+app.use("/app", express.static("./src/app")); // 2. then serve the static files
+
+// register the /healthz route
+function handlerReadiness(req: Request, res: Response){
+    res.set('Content-Type', 'text/plain; charset=utf-8');
+    res.send('OK');
+}
 app.get('/healthz', handlerReadiness);
+
+// register the /metrics route
+app.get('/metrics', handlerMetrics);
+
+// register the /reset route
+app.get('/reset', handlerReset);
+
 
 //tell the server to start listening for requests
 app.listen(PORT, () => {
