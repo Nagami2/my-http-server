@@ -1,5 +1,6 @@
 import express, { Request, Response, NextFunction } from 'express';
 import { apiConfig } from './config.js';
+import { ClientError, BadRequestError } from './errors.js';
 
 const app = express();
 const PORT = 8080;
@@ -68,20 +69,28 @@ function cleanText(text: string): string {
     return cleanedWords.join(" ");
 }
 
-// error handler
+// updating error handler to be smart
 function errorHandler(
     err: Error, // this 'err' param is what makes it an error handler
     req: Request,
     res: Response,
     next: NextFunction
 ){
-    // log the error to the console
-    console.log(err);
+    // check if it's one of our custom ClientErrors
+    if (err instanceof ClientError){
+        // send the specific status code and message
+        res.status(err.statusCode).header('Content-Type', 'application/json').send(
+            JSON.stringify({ error: err.message })
+        );
+    } else {
+        // 2. if it's a generic error, it's an unexpected error bug
+        console.log(err); // log the real bug
 
-    // send the 500 internal server error response
-    res.status(500).header('Content-Type', 'application/json').send(
-        JSON.stringify({ error: "Internal Server Error" })
-    );
+        // send a generic 500 response
+        res.status(500).header('Content-Type', 'application/json').send(
+            JSON.stringify({ error: "Something went wrong on our end"})
+        );
+    }
 }
 
 // handler for validating chirps updated
@@ -100,8 +109,8 @@ function handlerValidateChirp(req: Request, res: Response){
 
     // validation2: check length
     if(chirpText.length > 140){
-        // instead of sending a 400, throw an error to be caught by error handler
-        throw new Error("Chirp is too long");
+        // using the new BadRequestError class
+        throw new BadRequestError("Chirp is too long. Max length is 140");
     }
     // clean the chirp text
     const cleanedChirp = cleanText(chirpText);
