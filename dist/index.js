@@ -58,19 +58,31 @@ function cleanText(text) {
     });
     return cleanedWords.join(" ");
 }
-// handler for validating chirps
+// error handler
+function errorHandler(err, // this 'err' param is what makes it an error handler
+req, res, next) {
+    // log the error to the console
+    console.log(err);
+    // send the 500 internal server error response
+    res.status(500).header('Content-Type', 'application/json').send(JSON.stringify({ error: "Internal Server Error" }));
+}
+// handler for validating chirps updated
 function handlerValidateChirp(req, res) {
     const parsedBody = req.body;
+    // validation1: check for correct format
     if (!parsedBody.body || typeof parsedBody.body !== 'string') {
         res.status(400).header('Content-Type', 'application/json').send(JSON.stringify({ error: "Invalid chirp format" }));
         return;
     }
     const chirpText = parsedBody.body;
+    // validation2: check length
     if (chirpText.length > 140) {
-        res.status(400).header('Content-Type', 'application/json').send(JSON.stringify({ error: "Chirp exceeds 140 characters" }));
-        return;
+        // instead of sending a 400, throw an error to be caught by error handler
+        throw new Error("Chirp is too long");
     }
+    // clean the chirp text
     const cleanedChirp = cleanText(chirpText);
+    // send the successful response
     res.status(200).header('Content-Type', 'application/json').send(JSON.stringify({ cleanedBody: cleanedChirp }));
 }
 // ----register all routes---
@@ -85,6 +97,8 @@ app.post("/api/validate_chirp", handlerValidateChirp); //register chirp validati
 // new routes for admin dashboard
 app.get("/admin/metrics", handlerAdminMetrics);
 app.post("/admin/reset", handlerReset); //updated to POST
+// global error handler (should be registered last)
+app.use(errorHandler);
 //---start server-----
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
